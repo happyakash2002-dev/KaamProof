@@ -1,0 +1,582 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Core platform identity and RBAC role record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["candidate", "employer_owner", "employer_recruiter", "training_partner", "evaluator", "super_admin"] },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended", "deletion_requested"] },
+        "employerId": { "type": "string", "maxLength": 128 },
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Non-PII candidate career profile for skill discovery",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "education": { "type": "string", "maxLength": 120 },
+        "experienceLevel": { "type": "string", "enum": ["fresher", "0_1_years", "1_3_years", "3_5_years", "5_plus_years"] },
+        "experienceYears": { "type": "number" },
+        "headline": { "type": "string", "maxLength": 160 },
+        "preferredCategories": { "type": "array" },
+        "preferredLocations": { "type": "array" },
+        "skills": { "type": "array" },
+        "languages": { "type": "array" },
+        "certifications": { "type": "array" },
+        "expectedSalaryMin": { "type": "number" },
+        "expectedSalaryMax": { "type": "number" },
+        "availability": { "type": "string", "enum": ["immediate", "15_days", "30_days", "60_days"] },
+        "visibility": { "type": "string", "enum": ["employers_only", "public", "private"] },
+        "profileCompletion": { "type": "number" },
+        "verifiedSkillScore": { "type": "number" },
+        "assessmentStatus": { "type": "string", "enum": ["not_started", "in_progress", "pending_review", "verified"] },
+        "workExperience": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "city", "state", "education", "experienceLevel", "visibility", "availability", "createdAt", "updatedAt"]
+    },
+    "CandidatePrivate": {
+      "title": "CandidatePrivate",
+      "description": "Isolated PII contact and resume metadata for a candidate",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "mobileNumber": { "type": "string", "maxLength": 20, "pattern": "^[+0-9\\-\\s]{8,20}$" },
+        "resumeFileName": { "type": "string", "maxLength": 180 },
+        "resumeFileType": { "type": "string", "maxLength": 80 },
+        "resumeFileSize": { "type": "number" },
+        "shareWithShortlisted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "Employer": {
+      "title": "Employer",
+      "description": "Employer organisation profile and verification status",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "legalName": { "type": "string", "maxLength": 160 },
+        "brandName": { "type": "string", "maxLength": 120 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "companySize": { "type": "string", "enum": ["1_10", "11_50", "51_200", "201_500", "500_plus"] },
+        "registeredLocation": { "type": "string", "maxLength": 160 },
+        "businessEmail": { "type": "string", "maxLength": 160 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "verificationDocName": { "type": "string", "maxLength": 180 },
+        "gstNumber": { "type": "string", "maxLength": 24 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected", "suspended"] },
+        "verificationNotes": { "type": "string", "maxLength": 500 },
+        "planId": { "type": "string", "enum": ["free_trial", "starter", "growth", "enterprise"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "legalName", "brandName", "industry", "companySize", "registeredLocation", "businessEmail", "contactPerson", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "EmployerUser": {
+      "title": "EmployerUser",
+      "description": "Recruiter membership scoped to one employer organisation",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "memberRole": { "type": "string", "enum": ["owner", "recruiter"] },
+        "status": { "type": "string", "enum": ["active", "invited", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerId", "userId", "memberRole", "status", "createdAt"]
+    },
+    "TrainingPartner": {
+      "title": "TrainingPartner",
+      "description": "Accredited training partner organisation",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "organisationName": { "type": "string", "maxLength": 160 },
+        "accreditationBody": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 120 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "specialisations": { "type": "array" },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organisationName", "location", "contactEmail", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "Skill": {
+      "title": "Skill",
+      "description": "Canonical platform skill taxonomy entry",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "createdAt"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Employer vacancy with transparent matching weights",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "employerBrandName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 140 },
+        "department": { "type": "string", "maxLength": 100 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "requiredEducation": { "type": "string", "maxLength": 120 },
+        "minExperienceYears": { "type": "number" },
+        "location": { "type": "string", "maxLength": 120 },
+        "state": { "type": "string", "maxLength": 80 },
+        "salaryMin": { "type": "number" },
+        "salaryMax": { "type": "number" },
+        "employmentType": { "type": "string", "enum": ["full_time", "part_time", "contract", "field_commission"] },
+        "requiredSkills": { "type": "array" },
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "minAssessmentScore": { "type": "number" },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "openings": { "type": "number" },
+        "matchingWeights": { "type": "object" },
+        "status": { "type": "string", "enum": ["draft", "pending_moderation", "published", "paused", "closed"] },
+        "aiAssisted": { "type": "boolean" },
+        "humanApproved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerId", "ownerId", "title", "location", "salaryMin", "salaryMax", "employmentType", "status", "createdAt", "updatedAt"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Configurable practical skill assessment definition",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "jobRole": { "type": "string", "maxLength": 120 },
+        "skillCategory": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "durationMinutes": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "passingMarks": { "type": "number" },
+        "attemptLimit": { "type": "number" },
+        "requiresEvaluator": { "type": "boolean" },
+        "categoryWeights": { "type": "object" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "jobRole", "durationMinutes", "maxMarks", "passingMarks", "status", "createdAt", "updatedAt"]
+    },
+    "AssessmentQuestion": {
+      "title": "AssessmentQuestion",
+      "description": "Question belonging to an assessment",
+      "type": "object",
+      "properties": {
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["mcq", "situational", "written", "practical", "communication"] },
+        "prompt": { "type": "string", "maxLength": 1500 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "number" },
+        "rubric": { "type": "string", "maxLength": 800 },
+        "maxMarks": { "type": "number" },
+        "approved": { "type": "boolean" },
+        "aiDrafted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assessmentId", "category", "type", "prompt", "maxMarks", "approved", "createdAt"]
+    },
+    "AssessmentAttempt": {
+      "title": "AssessmentAttempt",
+      "description": "Candidate attempt session for an assessment",
+      "type": "object",
+      "properties": {
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "assessmentTitle": { "type": "string", "maxLength": 160 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "evaluatorId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["in_progress", "submitted", "review_requested", "evaluated"] },
+        "autoScore": { "type": "number" },
+        "finalScore": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "categoryScores": { "type": "object" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assessmentId", "candidateId", "status", "startedAt", "updatedAt"]
+    },
+    "AssessmentResponse": {
+      "title": "AssessmentResponse",
+      "description": "Individual question response within an attempt",
+      "type": "object",
+      "properties": {
+        "attemptId": { "type": "string", "maxLength": 128 },
+        "questionId": { "type": "string", "maxLength": 128 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "selectedOptionIndex": { "type": "number" },
+        "textResponse": { "type": "string", "maxLength": 4000 },
+        "communicationNotes": { "type": "string", "maxLength": 1500 },
+        "awardedMarks": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "evaluatorNotes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["attemptId", "questionId", "candidateId", "updatedAt"]
+    },
+    "AssessmentResult": {
+      "title": "AssessmentResult",
+      "description": "Finalized or auto-scored assessment evaluation result",
+      "type": "object",
+      "properties": {
+        "attemptId": { "type": "string", "maxLength": 128 },
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "assessmentTitle": { "type": "string", "maxLength": 160 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "score": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "verificationMethod": { "type": "string", "enum": ["self_reported", "auto_scored", "human_reviewed"] },
+        "evaluatorStatus": { "type": "string", "enum": ["not_required", "pending", "reviewed", "review_requested"] },
+        "evaluatorId": { "type": "string", "maxLength": 128 },
+        "feedback": { "type": "string", "maxLength": 2000 },
+        "aiDraftedFeedback": { "type": "boolean" },
+        "categoryScores": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["attemptId", "assessmentId", "candidateId", "score", "maxMarks", "percentage", "verificationMethod", "evaluatorStatus", "createdAt", "updatedAt"]
+    },
+    "SkillPassport": {
+      "title": "SkillPassport",
+      "description": "Shareable verified skill passport credential generated from an assessment",
+      "type": "object",
+      "properties": {
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "assessmentName": { "type": "string", "maxLength": 160 },
+        "skillCategory": { "type": "string", "maxLength": 100 },
+        "score": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "assessmentDate": { "type": "string", "maxLength": 40 },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "verificationMethod": { "type": "string", "enum": ["self_reported", "auto_scored", "human_reviewed"] },
+        "evaluatorStatus": { "type": "string", "enum": ["not_required", "pending", "reviewed", "review_requested"] },
+        "evidenceSummary": { "type": "string", "maxLength": 1500 },
+        "categoryScores": { "type": "object" },
+        "visibility": { "type": "string", "enum": ["employers_only", "public", "private"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["candidateId", "assessmentId", "assessmentName", "skillCategory", "score", "percentage", "verificationMethod", "evaluatorStatus", "createdAt", "updatedAt"]
+    },
+    "TrainingModule": {
+      "title": "TrainingModule",
+      "description": "Training course or module offered by a partner",
+      "type": "object",
+      "properties": {
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "partnerName": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 160 },
+        "skillCategory": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "assignmentPrompt": { "type": "string", "maxLength": 1500 },
+        "durationHours": { "type": "number" },
+        "targetScoreGap": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["partnerId", "ownerId", "title", "skillCategory", "status", "createdAt", "updatedAt"]
+    },
+    "TrainingEnrolment": {
+      "title": "TrainingEnrolment",
+      "description": "Candidate enrolment and progress inside a training module",
+      "type": "object",
+      "properties": {
+        "moduleId": { "type": "string", "maxLength": 128 },
+        "moduleTitle": { "type": "string", "maxLength": 160 },
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["enrolled", "in_progress", "completed", "retest_recommended"] },
+        "progressPercent": { "type": "number" },
+        "assignmentNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["moduleId", "candidateId", "partnerId", "status", "createdAt", "updatedAt"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Candidate application traversing the recruitment pipeline",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "jobTitle": { "type": "string", "maxLength": 160 },
+        "employerId": { "type": "string", "maxLength": 128 },
+        "employerOwnerId": { "type": "string", "maxLength": 128 },
+        "employerBrandName": { "type": "string", "maxLength": 120 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["applied", "screening", "shortlisted", "interview_scheduled", "selected", "rejected", "offer_issued", "joined", "withdrawn", "on_hold"] },
+        "matchScore": { "type": "number" },
+        "matchSummary": { "type": "string", "maxLength": 1000 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "infoRequest": { "type": "string", "maxLength": 500 },
+        "infoResponse": { "type": "string", "maxLength": 1000 },
+        "interviewFeedback": { "type": "string", "maxLength": 1500 },
+        "coverNote": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "employerId", "employerOwnerId", "candidateId", "status", "createdAt", "updatedAt"]
+    },
+    "Interview": {
+      "title": "Interview",
+      "description": "Scheduled interview synced optionally with Google Calendar",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "jobTitle": { "type": "string", "maxLength": 160 },
+        "employerId": { "type": "string", "maxLength": 128 },
+        "employerOwnerId": { "type": "string", "maxLength": 128 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "scheduledAt": { "type": "string", "maxLength": 60 },
+        "durationMinutes": { "type": "number" },
+        "timezone": { "type": "string", "maxLength": 40 },
+        "mode": { "type": "string", "enum": ["video", "in_person", "phone"] },
+        "locationOrLink": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "googleEventId": { "type": "string", "maxLength": 180 },
+        "googleEventLink": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "rescheduled", "cancelled"] },
+        "feedback": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "employerId", "employerOwnerId", "candidateId", "scheduledAt", "timezone", "status", "createdAt", "updatedAt"]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Formal employment offer issued to a selected candidate",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "jobId": { "type": "string", "maxLength": 128 },
+        "jobTitle": { "type": "string", "maxLength": 160 },
+        "employerId": { "type": "string", "maxLength": 128 },
+        "employerOwnerId": { "type": "string", "maxLength": 128 },
+        "employerBrandName": { "type": "string", "maxLength": 120 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "annualCtcInr": { "type": "number" },
+        "joiningDate": { "type": "string", "maxLength": 40 },
+        "workLocation": { "type": "string", "maxLength": 120 },
+        "terms": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["issued", "accepted", "declined", "joined", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "employerId", "employerOwnerId", "candidateId", "annualCtcInr", "joiningDate", "status", "createdAt", "updatedAt"]
+    },
+    "EmploymentRecord": {
+      "title": "EmploymentRecord",
+      "description": "Confirmed joining record linking employer and hired candidate",
+      "type": "object",
+      "properties": {
+        "offerId": { "type": "string", "maxLength": 128 },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "employerId": { "type": "string", "maxLength": 128 },
+        "employerOwnerId": { "type": "string", "maxLength": 128 },
+        "employerBrandName": { "type": "string", "maxLength": 120 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "roleTitle": { "type": "string", "maxLength": 140 },
+        "joinedDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "completed", "exited"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerId", "employerOwnerId", "candidateId", "roleTitle", "joinedDate", "status", "createdAt", "updatedAt"]
+    },
+    "PerformanceFeedback": {
+      "title": "PerformanceFeedback",
+      "description": "Structured 30/60/90-day post-hiring review with employee response",
+      "type": "object",
+      "properties": {
+        "employmentId": { "type": "string", "maxLength": 128 },
+        "employerId": { "type": "string", "maxLength": 128 },
+        "employerOwnerId": { "type": "string", "maxLength": 128 },
+        "candidateId": { "type": "string", "maxLength": 128 },
+        "candidateName": { "type": "string", "maxLength": 120 },
+        "milestone": { "type": "string", "enum": ["30_day", "60_day", "90_day"] },
+        "ratings": { "type": "object" },
+        "managerFeedback": { "type": "string", "maxLength": 2000 },
+        "employeeSelfAssessment": { "type": "string", "maxLength": 2000 },
+        "employeeResponse": { "type": "string", "maxLength": 2000 },
+        "correctionRequested": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["initiated", "submitted", "acknowledged", "correction_requested"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employmentId", "employerId", "employerOwnerId", "candidateId", "milestone", "status", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Employer INR billing plan subscription",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["free_trial", "starter", "growth", "enterprise"] },
+        "planName": { "type": "string", "maxLength": 80 },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "past_due", "cancelled", "pending"] },
+        "jobLimit": { "type": "number" },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual", "custom"] },
+        "currentPeriodEnd": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerId", "ownerId", "planId", "status", "amountInr", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Server-verified Razorpay test-mode or dev simulation payment record",
+      "type": "object",
+      "properties": {
+        "employerId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "subscriptionId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 80 },
+        "amountInr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "status": { "type": "string", "enum": ["created", "verified", "failed", "refund_requested", "refunded"] },
+        "mode": { "type": "string", "enum": ["razorpay_test", "development_simulation"] },
+        "refundReason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerId", "ownerId", "orderId", "amountInr", "currency", "status", "mode", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped notification with IST timestamps",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["assessment_invite", "assessment_complete", "shortlisted", "interview_invite", "interview_reminder", "selection", "offer", "joining", "feedback", "verification", "system"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "type", "title", "body", "read", "createdAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Candidate or employer grievance or DPDP data request",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "reporterRole": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "enum": ["candidate_complaint", "employer_complaint", "data_deletion", "data_correction", "assessment_dispute"] },
+        "subject": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved", "dismissed"] },
+        "resolution": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "category", "subject", "description", "status", "createdAt", "updatedAt"]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "DPDP Act consent audit trail per user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "purpose": { "type": "string", "enum": ["assessment_processing", "profile_visibility", "document_processing", "employer_sharing", "calendar_sync"] },
+        "granted": { "type": "boolean" },
+        "noticeVersion": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "purpose", "granted", "noticeVersion", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and security operation log",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "User" }, "description": "User accounts and roles" },
+    "/candidates/{candidateId}": { "schema": { "$ref": "Candidate" }, "description": "Public/employer-discoverable candidate profiles (non-PII)" },
+    "/candidates/{candidateId}/private/{docId}": { "schema": { "$ref": "CandidatePrivate" }, "description": "Isolated PII contact and resume metadata" },
+    "/employers/{employerId}": { "schema": { "$ref": "Employer" }, "description": "Employer organisations and verification state" },
+    "/employer_users/{memberId}": { "schema": { "$ref": "EmployerUser" }, "description": "Recruiter access scoped to an employer" },
+    "/training_partners/{partnerId}": { "schema": { "$ref": "TrainingPartner" }, "description": "Training partner organisations" },
+    "/skills/{skillId}": { "schema": { "$ref": "Skill" }, "description": "Skill taxonomy" },
+    "/jobs/{jobId}": { "schema": { "$ref": "Job" }, "description": "Vacancies with matching weights" },
+    "/assessments/{assessmentId}": { "schema": { "$ref": "Assessment" }, "description": "Assessment definitions" },
+    "/assessment_questions/{questionId}": { "schema": { "$ref": "AssessmentQuestion" }, "description": "Assessment question bank" },
+    "/assessment_attempts/{attemptId}": { "schema": { "$ref": "AssessmentAttempt" }, "description": "Candidate assessment attempts" },
+    "/assessment_responses/{responseId}": { "schema": { "$ref": "AssessmentResponse" }, "description": "Responses per question" },
+    "/assessment_results/{resultId}": { "schema": { "$ref": "AssessmentResult" }, "description": "Assessment evaluation outcomes" },
+    "/skill_passports/{passportId}": { "schema": { "$ref": "SkillPassport" }, "description": "Verified candidate skill passports" },
+    "/training_modules/{moduleId}": { "schema": { "$ref": "TrainingModule" }, "description": "Training partner courses and modules" },
+    "/training_enrolments/{enrolmentId}": { "schema": { "$ref": "TrainingEnrolment" }, "description": "Candidate training enrolments" },
+    "/applications/{applicationId}": { "schema": { "$ref": "Application" }, "description": "Job applications and recruitment pipeline" },
+    "/interviews/{interviewId}": { "schema": { "$ref": "Interview" }, "description": "Scheduled interviews and Google Calendar refs" },
+    "/offers/{offerId}": { "schema": { "$ref": "Offer" }, "description": "Issued employment offers" },
+    "/employment_records/{employmentId}": { "schema": { "$ref": "EmploymentRecord" }, "description": "Confirmed joining records" },
+    "/performance_feedback/{feedbackId}": { "schema": { "$ref": "PerformanceFeedback" }, "description": "30/60/90-day post-hiring reviews" },
+    "/subscriptions/{subscriptionId}": { "schema": { "$ref": "Subscription" }, "description": "Employer INR subscriptions" },
+    "/payments/{paymentId}": { "schema": { "$ref": "Payment" }, "description": "Payment and invoice records" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "Notification" }, "description": "User notifications" },
+    "/complaints/{complaintId}": { "schema": { "$ref": "Complaint" }, "description": "Grievances and DPDP requests" },
+    "/consent_records/{consentId}": { "schema": { "$ref": "ConsentRecord" }, "description": "DPDP consent logs" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "AuditLog" }, "description": "Immutable admin audit logs" }
+  }
+}

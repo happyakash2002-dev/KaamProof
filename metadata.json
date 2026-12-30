@@ -1,0 +1,6 @@
+{
+  "name": "KaamProof",
+  "description": "India-first, skill-based recruitment platform connecting employers with candidates through practical skill assessments, verified skill passports, transparent job matching, Google Calendar interview sync, and post-hiring feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

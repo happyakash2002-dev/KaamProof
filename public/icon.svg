@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KaamProof">
+  <rect width="512" height="512" rx="108" fill="#142B4A"/>
+  <path d="M256 96L392 152V256C392 344 334 404 256 428C178 404 120 344 120 256V152L256 96Z" fill="#1E3A5F" stroke="#0D9488" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M196 258L238 300L322 208" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="322" cy="208" r="14" fill="#0D9488"/>
+</svg>
