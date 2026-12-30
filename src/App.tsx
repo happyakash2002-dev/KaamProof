@@ -33,6 +33,24 @@ import { EMPLOYER_NAV, EmployerPortal } from './portals/EmployerPortal';
 import { TRAINING_NAV, TrainingPartnerPortal } from './portals/TrainingPartnerPortal';
 import { EVALUATOR_NAV, EvaluatorPortal } from './portals/EvaluatorPortal';
 import { ADMIN_NAV, SuperAdminPortal } from './portals/SuperAdminPortal';
+import { GovernmentPartnershipPage } from './pages/GovernmentPartnershipPage';
+import { VerifyPassportPage } from './pages/VerifyPassportPage';
+import { SecurityDocsPage } from './pages/SecurityDocsPage';
+
+type PublicView = 'home' | 'government' | 'verify' | 'security';
+
+function parseInitialRoute(): { view: PublicView; verifyToken: string } {
+  if (typeof window === 'undefined') return { view: 'home', verifyToken: '' };
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const qToken = params.get('verify') || '';
+  if (qToken) return { view: 'verify', verifyToken: qToken };
+  if (path.startsWith('/verify/')) return { view: 'verify', verifyToken: decodeURIComponent(path.replace('/verify/', '').split('/')[0]) };
+  if (path === '/verify') return { view: 'verify', verifyToken: '' };
+  if (path === '/government-partnership') return { view: 'government', verifyToken: '' };
+  if (path === '/security') return { view: 'security', verifyToken: '' };
+  return { view: 'home', verifyToken: '' };
+}
 
 function defaultTabForRole(role: UserRole): string {
   switch (role) {
@@ -54,10 +72,41 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [calendarConnected, setCalendarConnected] = useState(false);
 
+  const initialRoute = parseInitialRoute();
+  const [publicView, setPublicView] = useState<PublicView>(initialRoute.view);
+  const [verifyToken, setVerifyToken] = useState<string>(initialRoute.verifyToken);
+
   const [activePortal, setActivePortal] = useState<UserRole>('candidate');
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [notifications, setNotifications] = useState<NotificationDoc[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const navigatePublic = useCallback((view: PublicView, token = '') => {
+    setPublicView(view);
+    if (view === 'verify') setVerifyToken(token);
+    if (typeof window !== 'undefined') {
+      const target =
+        view === 'government'
+          ? '/government-partnership'
+          : view === 'security'
+            ? '/security'
+            : view === 'verify'
+              ? (token ? `/?verify=${encodeURIComponent(token)}` : '/verify')
+              : '/';
+      window.history.pushState({}, '', target);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const r = parseInitialRoute();
+      setPublicView(r.view);
+      setVerifyToken(r.verifyToken);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const addToast = useCallback((type: ToastMessage['type'], text: string) => {
     setToasts((prev) => [...prev.slice(-3), { id: `${Date.now()}_${Math.random()}`, type, text }]);
@@ -211,10 +260,55 @@ export default function App() {
     );
   }
 
+  if (publicView === 'government') {
+    return (
+      <ErrorBoundary>
+        <GovernmentPartnershipPage
+          onBack={() => navigatePublic('home')}
+          onOpenSecurity={() => navigatePublic('security')}
+          onOpenVerify={() => navigatePublic('verify')}
+          onSignIn={() => {
+            navigatePublic('home');
+            handleSignIn();
+          }}
+        />
+        <OfflineIndicator />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (publicView === 'verify') {
+    return (
+      <ErrorBoundary>
+        <VerifyPassportPage initialToken={verifyToken} onBack={() => navigatePublic('home')} />
+        <OfflineIndicator />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (publicView === 'security') {
+    return (
+      <ErrorBoundary>
+        <SecurityDocsPage onBack={() => navigatePublic('home')} />
+        <OfflineIndicator />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </ErrorBoundary>
+    );
+  }
+
   if (!authUser) {
     return (
       <ErrorBoundary>
-        <SignedOutLanding onSignIn={handleSignIn} isSigningIn={isSigningIn} notice={authNotice} />
+        <SignedOutLanding
+          onSignIn={handleSignIn}
+          onOpenGovPage={() => navigatePublic('government')}
+          onOpenVerify={() => navigatePublic('verify')}
+          onOpenSecurity={() => navigatePublic('security')}
+          isSigningIn={isSigningIn}
+          notice={authNotice}
+        />
         <OfflineIndicator />
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </ErrorBoundary>

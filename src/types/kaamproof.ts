@@ -50,16 +50,120 @@ export const FIELD_SALES_WEIGHTS: Record<string, number> = {
 };
 
 export const INDIAN_STATES = [
-  'Maharashtra', 'Karnataka', 'Delhi NCR', 'Tamil Nadu', 'Telangana',
+  'Uttarakhand', 'Maharashtra', 'Karnataka', 'Delhi NCR', 'Tamil Nadu', 'Telangana',
   'Gujarat', 'West Bengal', 'Uttar Pradesh', 'Rajasthan', 'Kerala',
   'Madhya Pradesh', 'Punjab', 'Haryana', 'Bihar', 'Odisha',
 ];
 
 export const INDIAN_CITIES = [
+  'Haldwani', 'Rudrapur', 'Pantnagar', 'Dehradun',
   'Mumbai', 'Pune', 'Bengaluru', 'Delhi', 'Gurugram', 'Noida',
   'Hyderabad', 'Chennai', 'Ahmedabad', 'Surat', 'Kolkata', 'Jaipur',
   'Lucknow', 'Kochi', 'Indore', 'Nagpur', 'Patna', 'Bhubaneswar',
 ];
+
+export const TRAINING_SKILL_CATEGORIES = [
+  'Communication',
+  'Product Knowledge',
+  'Sales',
+  'Sales Negotiation',
+  'Customer Service',
+  'Digital Literacy',
+  'Workplace Discipline',
+  'Market Understanding',
+  'Reporting and Discipline',
+];
+
+export type VerificationLevel = 1 | 2 | 3 | 4 | 5;
+
+export const VERIFICATION_LEVELS: Array<{
+  level: VerificationLevel;
+  label: string;
+  shortLabel: string;
+  description: string;
+  colorClass: string;
+}> = [
+  {
+    level: 1,
+    label: 'Level 1: Self-reported',
+    shortLabel: 'L1 · Self-reported',
+    description: 'Declared directly by the candidate without independent assessment.',
+    colorClass: 'text-slate-700 bg-slate-100 border-slate-200',
+  },
+  {
+    level: 2,
+    label: 'Level 2: Online assessment completed',
+    shortLabel: 'L2 · Online Assessed',
+    description: 'Automatically scored KaamProof assessment task completed online.',
+    colorClass: 'text-blue-800 bg-blue-50 border-blue-200',
+  },
+  {
+    level: 3,
+    label: 'Level 3: Identity & integrity checks completed',
+    shortLabel: 'L3 · Integrity Checked',
+    description: 'Completed with verified session integrity and identity checks.',
+    colorClass: 'text-indigo-800 bg-indigo-50 border-indigo-200',
+  },
+  {
+    level: 4,
+    label: 'Level 4: Practical work human-reviewed',
+    shortLabel: 'L4 · Human Reviewed',
+    description: 'Practical, written, or communication responses reviewed by a human evaluator.',
+    colorClass: 'text-teal-800 bg-teal-50 border-teal-200',
+  },
+  {
+    level: 5,
+    label: 'Level 5: Employer-confirmed performance',
+    shortLabel: 'L5 · Employer Confirmed',
+    description: 'Backed by confirmed joining and post-placement employer feedback.',
+    colorClass: 'text-emerald-900 bg-emerald-50 border-emerald-200',
+  },
+];
+
+export function getVerificationLevelInfo(level?: number) {
+  return VERIFICATION_LEVELS.find((v) => v.level === level) || VERIFICATION_LEVELS[1];
+}
+
+export const UTTARAKHAND_PILOT_CONFIG = {
+  id: 'pilot_uttarakhand_v1',
+  name: 'KaamProof Uttarakhand Skill Verification and Employment Linkage Pilot',
+  state: 'Uttarakhand',
+  durationMonths: 6,
+  status: 'proposed' as const,
+  disclaimer:
+    'Proposed private-sector pilot planning targets. Not an approved government commitment, funded programme, or official NSDC/MSDE mandate.',
+  targets: {
+    candidates: 500,
+    employers: 20,
+    jobRoles: 5,
+    trainingPartners: 5,
+    interviews: 200,
+    placements: 100,
+  },
+  districts: ['Haldwani', 'Rudrapur', 'Pantnagar', 'Dehradun'],
+  roles: [
+    'Field Sales Executive',
+    'Retail Sales Associate',
+    'Distributor Sales Representative',
+    'Customer Relationship Executive',
+    'Business Development Executive',
+  ],
+};
+
+export type InstitutionalDocStatus =
+  | 'draft'
+  | 'under_review'
+  | 'approved_internally'
+  | 'submitted'
+  | 'government_approved';
+
+export const DOC_STATUS_LABELS: Record<InstitutionalDocStatus, string> = {
+  draft: 'Draft',
+  under_review: 'Under Review',
+  approved_internally: 'Approved Internally',
+  submitted: 'Submitted',
+  government_approved: 'Government Approved',
+};
 
 export const EMPLOYER_PLANS: Array<{
   id: PlanId;
@@ -164,6 +268,10 @@ export const STATUS_LABELS: Record<string, string> = {
   '30_day': '30-Day Review',
   '60_day': '60-Day Review',
   '90_day': '90-Day Review',
+  employer_confirmed: 'Employer-confirmed',
+  independently_verified: 'Independently verified',
+  fraud_report: 'Fraud Report',
+  security_incident: 'Security Incident',
 };
 
 export function formatINR(amount: number): string {
@@ -331,6 +439,11 @@ export interface AssessmentDoc {
   jobRole: string;
   skillCategory?: string;
   description?: string;
+  learningOutcome?: string;
+  scoringMethodology?: string;
+  evaluatorRequirements?: string;
+  reviewProcess?: string;
+  version?: string;
   durationMinutes: number;
   maxMarks: number;
   passingMarks: number;
@@ -412,10 +525,17 @@ export interface SkillPassportDoc {
   assessmentDate?: string;
   expiryDate?: string;
   verificationMethod: VerificationMethod;
+  verificationLevel?: VerificationLevel;
   evaluatorStatus: EvaluatorStatus;
   evidenceSummary?: string;
   categoryScores?: Record<string, number>;
   visibility?: 'employers_only' | 'public' | 'private';
+  issuer?: string;
+  recordLabel?: 'KaamProof Assessment Record' | 'KaamProof Verified Skill Evidence' | 'Employer-Confirmed Experience';
+  shareToken?: string;
+  shareRevoked?: boolean;
+  revokedAt?: string;
+  recordHash?: string;
   isSample?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -531,6 +651,13 @@ export interface EmploymentRecordDoc {
   roleTitle: string;
   joinedDate: string;
   status: 'active' | 'completed' | 'exited';
+  verificationType?: 'self_reported' | 'employer_confirmed' | 'independently_verified';
+  district?: string;
+  state?: string;
+  industry?: string;
+  retention30?: boolean;
+  retention60?: boolean;
+  retention90?: boolean;
   isSample?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -621,7 +748,14 @@ export interface ComplaintDoc {
   id: string;
   reporterId: string;
   reporterRole?: string;
-  category: 'candidate_complaint' | 'employer_complaint' | 'data_deletion' | 'data_correction' | 'assessment_dispute';
+  category:
+    | 'candidate_complaint'
+    | 'employer_complaint'
+    | 'data_deletion'
+    | 'data_correction'
+    | 'assessment_dispute'
+    | 'fraud_report'
+    | 'security_incident';
   subject: string;
   description: string;
   status: 'open' | 'in_review' | 'resolved' | 'dismissed';
@@ -639,6 +773,80 @@ export interface AuditLogDoc {
   targetId: string;
   summary: string;
   createdAt?: unknown;
+}
+
+export interface PublicVerificationDoc {
+  passportId: string;
+  candidateId: string;
+  candidateDisplayLabel?: string;
+  assessmentName: string;
+  skillCategory: string;
+  percentage: number;
+  verificationMethod: VerificationMethod;
+  verificationLevel: VerificationLevel;
+  evaluatorStatus: EvaluatorStatus;
+  assessmentDate?: string;
+  expiryDate?: string;
+  issuer: string;
+  recordLabel?: string;
+  recordHash: string;
+  revoked: boolean;
+  revokedAt?: string;
+  isSample?: boolean;
+  updatedAt?: unknown;
+}
+
+export interface PartnershipInquiryDoc {
+  id: string;
+  organisation: string;
+  contactName: string;
+  email: string;
+  phone?: string;
+  state?: string;
+  category: 'government_institution' | 'sector_skill_council' | 'training_partner' | 'employer' | 'pilot_inquiry' | 'general';
+  message: string;
+  status: 'new' | 'reviewed' | 'archived';
+  createdAt?: unknown;
+}
+
+export interface InstitutionalDoc {
+  slug: string;
+  title: string;
+  category: string;
+  status: InstitutionalDocStatus;
+  approvalReference?: string;
+  featureScope?: 'existing' | 'mixed' | 'proposed';
+  body: string;
+  version: string;
+  updatedBy?: string;
+  updatedAt?: unknown;
+}
+
+export interface PilotProgramDoc {
+  id: string;
+  name: string;
+  state: string;
+  durationMonths: number;
+  status: 'planning' | 'proposed' | 'active' | 'completed';
+  disclaimer?: string;
+  targets: {
+    candidates: number;
+    employers: number;
+    jobRoles: number;
+    trainingPartners: number;
+    interviews: number;
+    placements: number;
+  };
+  actuals?: {
+    candidates: number;
+    employers: number;
+    trainingPartners: number;
+    interviews: number;
+    placements: number;
+  };
+  districts: string[];
+  roles: string[];
+  updatedAt?: unknown;
 }
 
 export const ASSETS = {

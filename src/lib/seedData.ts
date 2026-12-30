@@ -34,6 +34,11 @@ export async function seedSampleData(adminUid: string, adminEmail: string): Prom
     skillCategory: 'Sales & Territory Growth',
     description:
       'Practical India-first role readiness assessment evaluating product knowledge (20%), communication (20%), sales negotiation (25%), market understanding (20%), and reporting discipline (15%). Online results indicate task readiness and do not certify statutory qualifications.',
+    learningOutcome: 'Demonstrate retail pitch clarity, scheme accuracy, objection handling, territory awareness, and DSR reporting discipline.',
+    scoringMethodology: '100-mark weighted blueprint combining auto-scored objective tasks and human-reviewed written/communication rubrics.',
+    evaluatorRequirements: 'Assigned evaluator with minimum 2 years frontline sales or vocational assessment experience.',
+    reviewProcess: 'Candidates may request human reassessment or appeal through the portal; finalized scores logged in audit trail.',
+    version: '2.0',
     durationMinutes: 25,
     maxMarks: 100,
     passingMarks: 60,
@@ -289,6 +294,45 @@ export async function seedSampleData(adminUid: string, adminEmail: string): Prom
       targetScoreGap: 80,
       status: 'published',
     },
+    {
+      id: 'mod_customer_service',
+      partnerId: 'tp_pragati',
+      ownerId: adminUid,
+      partnerName: 'Pragati Skill Academy',
+      title: 'Customer Service & Escalation Handling',
+      skillCategory: 'Customer Service',
+      description: 'Resolve retail complaints politely, document issues clearly, and maintain repeat customer trust.',
+      assignmentPrompt: 'Write a calm resolution script for a delayed delivery complaint from a regular buyer.',
+      durationHours: 4,
+      targetScoreGap: 75,
+      status: 'published',
+    },
+    {
+      id: 'mod_digital_literacy',
+      partnerId: 'tp_pragati',
+      ownerId: adminUid,
+      partnerName: 'Pragati Skill Academy',
+      title: 'Digital Literacy for Field Teams',
+      skillCategory: 'Digital Literacy',
+      description: 'Use mobile spreadsheets, digital beat logs, email etiquette, and UPI/GST invoice basics accurately.',
+      assignmentPrompt: 'Prepare a simple 5-row daily sales tracker with order value and follow-up date.',
+      durationHours: 3,
+      targetScoreGap: 70,
+      status: 'published',
+    },
+    {
+      id: 'mod_workplace_discipline',
+      partnerId: 'tp_pragati',
+      ownerId: adminUid,
+      partnerName: 'Pragati Skill Academy',
+      title: 'Workplace Discipline & Ethics',
+      skillCategory: 'Workplace Discipline',
+      description: 'Punctuality, transparent expense claims, customer data respect, and team handover norms.',
+      assignmentPrompt: 'Review three real-world workplace ethics scenarios and justify the right action.',
+      durationHours: 2,
+      targetScoreGap: 80,
+      status: 'published',
+    },
   ];
   for (const m of modules) {
     batch.set(doc(db, 'training_modules', m.id), {
@@ -423,7 +467,37 @@ export async function seedSampleData(adminUid: string, adminEmail: string): Prom
     });
   }
 
-  // Sample Skill Passport for Aarav
+  // Sample Uttarakhand Candidate (fictional, no PII)
+  batch.set(doc(db, 'candidates', 'cand_rohit_uk_sample'), {
+    userId: 'cand_rohit_uk_sample',
+    fullName: 'Rohit Rawat',
+    city: 'Dehradun',
+    state: 'Uttarakhand',
+    education: 'B.A., HNB Garhwal University',
+    experienceLevel: '0_1_years',
+    experienceYears: 1,
+    headline: 'Retail & Distributor Sales · Dehradun & Haldwani',
+    preferredCategories: ['Field Sales', 'Retail Sales'],
+    preferredLocations: ['Dehradun', 'Haldwani', 'Rudrapur'],
+    skills: ['Field Sales', 'Communication', 'Customer Service'],
+    languages: ['Hindi', 'English'],
+    certifications: [],
+    expectedSalaryMin: 18000,
+    expectedSalaryMax: 24000,
+    availability: 'immediate',
+    visibility: 'public',
+    profileCompletion: 84,
+    verifiedSkillScore: 72,
+    assessmentStatus: 'pending_review',
+    workExperience: 'Assisted local retail distribution routes around Rajpur Road and Haldwani mandi.',
+    isSample: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  // Sample Skill Passport for Aarav (L4 Human Reviewed + revocable public verification token)
+  const sampleShareToken = 'kpv_sample_aarav_fse';
+  const sampleHash = 'b7f492e8c14d3a6b905c11a847e92d4f0c85b2a19d7e34f6c8a0b12e45d67890';
   batch.set(doc(db, 'skill_passports', 'pass_aarav_fse'), {
     candidateId: 'cand_aarav_sample',
     candidateName: 'Aarav Kulkarni',
@@ -436,7 +510,13 @@ export async function seedSampleData(adminUid: string, adminEmail: string): Prom
     assessmentDate: '2026-12-18',
     expiryDate: '2027-12-18',
     verificationMethod: 'human_reviewed',
+    verificationLevel: 4,
     evaluatorStatus: 'reviewed',
+    issuer: 'KaamProof Independent Assessment Platform',
+    recordLabel: 'KaamProof Verified Skill Evidence',
+    shareToken: sampleShareToken,
+    shareRevoked: false,
+    recordHash: sampleHash,
     evidenceSummary: 'Strong product scheme explanations and honest DSR discipline. Proposed a balanced phased return guarantee during distributor negotiation. Suggested refresher: Territory Mapping.',
     categoryScores: {
       'Product Knowledge': 85,
@@ -448,6 +528,27 @@ export async function seedSampleData(adminUid: string, adminEmail: string): Prom
     visibility: 'public',
     isSample: true,
     createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  // Corresponding non-PII public verification record for live QR/lookup testing
+  batch.set(doc(db, 'public_verifications', sampleShareToken), {
+    passportId: 'pass_aarav_fse',
+    candidateId: 'cand_aarav_sample',
+    candidateDisplayLabel: 'Aarav K.',
+    assessmentName: 'Field Sales Executive',
+    skillCategory: 'Sales & Territory Growth',
+    percentage: 78,
+    verificationMethod: 'human_reviewed',
+    verificationLevel: 4,
+    evaluatorStatus: 'reviewed',
+    assessmentDate: '2026-12-18',
+    expiryDate: '2027-12-18',
+    issuer: 'KaamProof Independent Assessment Platform',
+    recordLabel: 'KaamProof Verified Skill Evidence',
+    recordHash: sampleHash,
+    revoked: false,
+    isSample: true,
     updatedAt: serverTimestamp(),
   });
 
@@ -480,6 +581,7 @@ export async function resetSampleData(adminUid: string, adminEmail: string): Pro
     'jobs',
     'candidates',
     'skill_passports',
+    'public_verifications',
   ];
   let deleted = 0;
   try {

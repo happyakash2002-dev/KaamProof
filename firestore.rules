@@ -245,7 +245,8 @@ service cloud.firestore {
     function isValidAssessment(data) {
       return data.keys().hasAll(['title', 'jobRole', 'durationMinutes', 'maxMarks', 'passingMarks', 'status', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
-          'title', 'jobRole', 'skillCategory', 'description', 'durationMinutes', 'maxMarks',
+          'title', 'jobRole', 'skillCategory', 'description', 'learningOutcome', 'scoringMethodology',
+          'evaluatorRequirements', 'reviewProcess', 'version', 'durationMinutes', 'maxMarks',
           'passingMarks', 'attemptLimit', 'requiresEvaluator', 'categoryWeights', 'status',
           'isSample', 'createdAt', 'updatedAt'
         ]) &&
@@ -253,6 +254,11 @@ service cloud.firestore {
         isStringBounded(data.jobRole, 120) &&
         isOptionalString(data, 'skillCategory', 100) &&
         isOptionalString(data, 'description', 1500) &&
+        isOptionalString(data, 'learningOutcome', 1000) &&
+        isOptionalString(data, 'scoringMethodology', 1000) &&
+        isOptionalString(data, 'evaluatorRequirements', 600) &&
+        isOptionalString(data, 'reviewProcess', 600) &&
+        isOptionalString(data, 'version', 40) &&
         data.durationMinutes is number &&
         data.maxMarks is number &&
         data.maxMarks > 0 &&
@@ -363,8 +369,9 @@ service cloud.firestore {
         data.keys().hasOnly([
           'candidateId', 'candidateName', 'assessmentId', 'assessmentName', 'skillCategory',
           'score', 'maxMarks', 'percentage', 'assessmentDate', 'expiryDate',
-          'verificationMethod', 'evaluatorStatus', 'evidenceSummary', 'categoryScores',
-          'visibility', 'isSample', 'createdAt', 'updatedAt'
+          'verificationMethod', 'verificationLevel', 'evaluatorStatus', 'evidenceSummary',
+          'categoryScores', 'visibility', 'issuer', 'shareToken', 'shareRevoked',
+          'revokedAt', 'recordHash', 'recordLabel', 'isSample', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.candidateId) &&
         isOptionalString(data, 'candidateName', 120) &&
@@ -380,10 +387,17 @@ service cloud.firestore {
         isOptionalString(data, 'assessmentDate', 40) &&
         isOptionalString(data, 'expiryDate', 40) &&
         data.verificationMethod in ['self_reported', 'auto_scored', 'human_reviewed'] &&
+        (!('verificationLevel' in data) || (data.verificationLevel is number && data.verificationLevel >= 1 && data.verificationLevel <= 5)) &&
         data.evaluatorStatus in ['not_required', 'pending', 'reviewed', 'review_requested'] &&
         isOptionalString(data, 'evidenceSummary', 1500) &&
         (!('categoryScores' in data) || data.categoryScores is map) &&
         (!('visibility' in data) || data.visibility in ['employers_only', 'public', 'private']) &&
+        isOptionalString(data, 'issuer', 160) &&
+        isOptionalString(data, 'shareToken', 128) &&
+        isOptionalBool(data, 'shareRevoked') &&
+        isOptionalString(data, 'revokedAt', 40) &&
+        isOptionalString(data, 'recordHash', 128) &&
+        isOptionalString(data, 'recordLabel', 80) &&
         isOptionalBool(data, 'isSample') &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -515,6 +529,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'offerId', 'applicationId', 'employerId', 'employerOwnerId', 'employerBrandName',
           'candidateId', 'candidateName', 'roleTitle', 'joinedDate', 'status',
+          'verificationType', 'district', 'state', 'industry', 'retention30', 'retention60', 'retention90',
           'isSample', 'createdAt', 'updatedAt'
         ]) &&
         isOptionalString(data, 'offerId', 128) &&
@@ -527,6 +542,13 @@ service cloud.firestore {
         isStringBounded(data.roleTitle, 140) &&
         isStringBounded(data.joinedDate, 40) &&
         data.status in ['active', 'completed', 'exited'] &&
+        (!('verificationType' in data) || data.verificationType in ['self_reported', 'employer_confirmed', 'independently_verified']) &&
+        isOptionalString(data, 'district', 80) &&
+        isOptionalString(data, 'state', 80) &&
+        isOptionalString(data, 'industry', 100) &&
+        isOptionalBool(data, 'retention30') &&
+        isOptionalBool(data, 'retention60') &&
+        isOptionalBool(data, 'retention90') &&
         isOptionalBool(data, 'isSample') &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -617,7 +639,7 @@ service cloud.firestore {
         data.keys().hasOnly(['reporterId', 'reporterRole', 'category', 'subject', 'description', 'status', 'resolution', 'createdAt', 'updatedAt']) &&
         isValidId(data.reporterId) &&
         isOptionalString(data, 'reporterRole', 40) &&
-        data.category in ['candidate_complaint', 'employer_complaint', 'data_deletion', 'data_correction', 'assessment_dispute'] &&
+        data.category in ['candidate_complaint', 'employer_complaint', 'data_deletion', 'data_correction', 'assessment_dispute', 'fraud_report', 'security_incident'] &&
         isStringBounded(data.subject, 160) &&
         isStringBounded(data.description, 2000) &&
         data.status in ['open', 'in_review', 'resolved', 'dismissed'] &&
@@ -646,6 +668,79 @@ service cloud.firestore {
         isStringBounded(data.targetId, 128) &&
         isStringBounded(data.summary, 600) &&
         data.createdAt is timestamp;
+    }
+
+    function isValidPublicVerification(data) {
+      return data.keys().hasAll(['passportId', 'candidateId', 'assessmentName', 'skillCategory', 'percentage', 'verificationMethod', 'verificationLevel', 'evaluatorStatus', 'issuer', 'recordHash', 'revoked', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'passportId', 'candidateId', 'candidateDisplayLabel', 'assessmentName', 'skillCategory',
+          'percentage', 'verificationMethod', 'verificationLevel', 'evaluatorStatus',
+          'assessmentDate', 'expiryDate', 'issuer', 'recordLabel', 'recordHash',
+          'revoked', 'revokedAt', 'isSample', 'updatedAt'
+        ]) &&
+        isValidId(data.passportId) &&
+        isValidId(data.candidateId) &&
+        isOptionalString(data, 'candidateDisplayLabel', 80) &&
+        isStringBounded(data.assessmentName, 160) &&
+        isStringBounded(data.skillCategory, 100) &&
+        data.percentage is number && data.percentage >= 0 && data.percentage <= 100 &&
+        data.verificationMethod in ['self_reported', 'auto_scored', 'human_reviewed'] &&
+        data.verificationLevel is number && data.verificationLevel >= 1 && data.verificationLevel <= 5 &&
+        data.evaluatorStatus in ['not_required', 'pending', 'reviewed', 'review_requested'] &&
+        isOptionalString(data, 'assessmentDate', 40) &&
+        isOptionalString(data, 'expiryDate', 40) &&
+        isStringBounded(data.issuer, 160) &&
+        isOptionalString(data, 'recordLabel', 80) &&
+        isStringBounded(data.recordHash, 128) &&
+        data.revoked is bool &&
+        isOptionalString(data, 'revokedAt', 40) &&
+        isOptionalBool(data, 'isSample') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPartnershipInquiry(data) {
+      return data.keys().hasAll(['organisation', 'contactName', 'email', 'category', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['organisation', 'contactName', 'email', 'phone', 'state', 'category', 'message', 'status', 'createdAt']) &&
+        isStringBounded(data.organisation, 160) &&
+        isStringBounded(data.contactName, 120) &&
+        isStringBounded(data.email, 160) &&
+        isOptionalString(data, 'phone', 24) &&
+        isOptionalString(data, 'state', 80) &&
+        data.category in ['government_institution', 'sector_skill_council', 'training_partner', 'employer', 'pilot_inquiry', 'general'] &&
+        isStringBounded(data.message, 2000) &&
+        data.status in ['new', 'reviewed', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInstitutionalDoc(data) {
+      return data.keys().hasAll(['slug', 'title', 'category', 'status', 'body', 'version', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'category', 'status', 'approvalReference', 'featureScope', 'body', 'version', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.slug) &&
+        isStringBounded(data.title, 200) &&
+        isStringBounded(data.category, 80) &&
+        data.status in ['draft', 'under_review', 'approved_internally', 'submitted', 'government_approved'] &&
+        (data.status != 'government_approved' || ('approvalReference' in data && data.approvalReference is string && data.approvalReference.size() >= 6 && data.approvalReference.size() <= 160)) &&
+        isOptionalString(data, 'approvalReference', 160) &&
+        isOptionalString(data, 'featureScope', 40) &&
+        isStringBounded(data.body, 25000) &&
+        isStringBounded(data.version, 40) &&
+        isOptionalString(data, 'updatedBy', 160) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPilotProgram(data) {
+      return data.keys().hasAll(['name', 'state', 'durationMonths', 'status', 'targets', 'districts', 'roles', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'state', 'durationMonths', 'status', 'disclaimer', 'targets', 'actuals', 'districts', 'roles', 'updatedAt']) &&
+        isStringBounded(data.name, 200) &&
+        isStringBounded(data.state, 80) &&
+        data.durationMonths is number && data.durationMonths > 0 && data.durationMonths <= 60 &&
+        data.status in ['planning', 'proposed', 'active', 'completed'] &&
+        isOptionalString(data, 'disclaimer', 600) &&
+        data.targets is map &&
+        (!('actuals' in data) || data.actuals is map) &&
+        data.districts is list && data.districts.size() <= 40 &&
+        data.roles is list && data.roles.size() <= 20 &&
+        data.updatedAt is timestamp;
     }
 
     // ─── Admins ──────────────────────────────────────────────────────────────
@@ -941,7 +1036,8 @@ service cloud.firestore {
           hasRole('evaluator') ||
           (incoming().candidateId == request.auth.uid &&
             incoming().verificationMethod in ['auto_scored', 'self_reported'] &&
-            incoming().evaluatorStatus in ['not_required', 'pending'])
+            incoming().evaluatorStatus in ['not_required', 'pending'] &&
+            (!('verificationLevel' in incoming()) || incoming().verificationLevel <= 2))
         );
       allow update: if isValidId(passportId) && isVerified() && isValidPassport(incoming()) &&
         incoming().candidateId == existing().candidateId &&
@@ -950,9 +1046,9 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           isAdmin() ||
           (existing().candidateId == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'evaluatorStatus', 'updatedAt'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'evaluatorStatus', 'shareToken', 'shareRevoked', 'revokedAt', 'recordHash', 'updatedAt'])) ||
           (hasRole('evaluator') &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['score', 'percentage', 'verificationMethod', 'evaluatorStatus', 'evidenceSummary', 'categoryScores', 'updatedAt']))
+            incoming().diff(existing()).affectedKeys().hasOnly(['score', 'percentage', 'verificationMethod', 'verificationLevel', 'evaluatorStatus', 'evidenceSummary', 'categoryScores', 'recordHash', 'recordLabel', 'updatedAt']))
         );
       allow delete: if isAdmin();
     }
@@ -1212,6 +1308,46 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().actorId == request.auth.uid;
       allow update, delete: if false;
+    }
+
+    // ─── KaamProof 2.0: Public Verification, Collaboration, Docs & Pilot ────
+    match /public_verifications/{tokenId} {
+      // Exact-token lookup only: NO listing, NO PII stored
+      allow get: if isValidId(tokenId);
+      allow list: if false;
+      allow create: if isValidId(tokenId) && isVerified() && isValidPublicVerification(incoming()) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          hasRole('evaluator') ||
+          (incoming().candidateId == request.auth.uid && incoming().verificationLevel <= 2)
+        );
+      allow update: if isValidId(tokenId) && isVerified() && isValidPublicVerification(incoming()) &&
+        incoming().candidateId == existing().candidateId &&
+        incoming().passportId == existing().passportId &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          hasRole('evaluator') ||
+          (existing().candidateId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'revokedAt', 'candidateDisplayLabel', 'updatedAt']))
+        );
+      allow delete: if isAdmin() || (isVerified() && existing().candidateId == request.auth.uid);
+    }
+
+    match /partnership_inquiries/{inquiryId} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidPartnershipInquiry(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+    }
+
+    match /institutional_docs/{docId} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+
+    match /pilot_programs/{pilotId} {
+      allow get, list: if isAdmin() || isVerified();
+      allow create, update, delete: if isAdmin() && isValidPilotProgram(incoming()) &&
+        incoming().updatedAt == request.time;
     }
 
     // ─── Connection Test Doc (read-only ping) ────────────────────────────────

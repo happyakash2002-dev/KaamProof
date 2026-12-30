@@ -15,6 +15,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { db, handleFirestoreError, makeSafeId, OperationType } from '../lib/firebase';
 import {
   STATUS_LABELS,
+  TRAINING_SKILL_CATEGORIES,
   TrainingEnrolmentDoc,
   TrainingModuleDoc,
   TrainingPartnerDoc,
@@ -28,13 +29,7 @@ export const TRAINING_NAV: NavItem[] = [
   { id: 'outcomes', label: 'Outcome Reports', shortLabel: 'Reports', icon: BarChart3 },
 ];
 
-const CATEGORIES = [
-  'Product Knowledge',
-  'Communication',
-  'Sales Negotiation',
-  'Market Understanding',
-  'Reporting and Discipline',
-];
+const CATEGORIES = TRAINING_SKILL_CATEGORIES;
 
 interface TrainingPartnerPortalProps {
   userId: string;
@@ -143,6 +138,9 @@ export const TrainingPartnerPortal: React.FC<TrainingPartnerPortalProps> = ({
         <h1 className="text-2xl font-bold text-[#142B4A]">{partner?.organisationName || 'Training Partner Portal'}</h1>
         <p className="text-sm text-slate-600 mt-0.5">
           {partner ? `${partner.location} · Status: ${STATUS_LABELS[partner.approvalStatus]} · Verified assessment scores are read-only.` : 'No training partner organisation linked yet.'}
+        </p>
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">
+          KaamProof training completion records reflect internal skill-gap coursework only and are strictly distinct from government-recognised or NSDC/NCVET certifications.
         </p>
       </div>
 

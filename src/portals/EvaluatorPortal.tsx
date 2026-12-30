@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, query, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ClipboardCheck, Sparkles } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { computePassportHash } from '../lib/crypto';
 import { AssessmentResultDoc, SkillPassportDoc, STATUS_LABELS } from '../types/kaamproof';
 import { draftAssessmentFeedbackAI } from '../lib/api';
 import { NavItem } from '../components/AppShell';
@@ -81,10 +82,22 @@ export const EvaluatorPortal: React.FC<EvaluatorPortalProps> = ({ userId, onToas
         (p) => p.candidateId === r.candidateId && p.assessmentId === r.assessmentId,
       );
       if (linkedPassport) {
+        const recordHash = await computePassportHash({
+          passportId: linkedPassport.id,
+          candidateId: linkedPassport.candidateId,
+          assessmentId: linkedPassport.assessmentId,
+          percentage: newPct,
+          verificationMethod: 'human_reviewed',
+          verificationLevel: 4,
+          assessmentDate: linkedPassport.assessmentDate,
+        });
         await updateDoc(doc(db, 'skill_passports', linkedPassport.id), {
           score: newScore,
           percentage: newPct,
           verificationMethod: 'human_reviewed',
+          verificationLevel: 4,
+          recordLabel: 'KaamProof Verified Skill Evidence',
+          recordHash,
           evaluatorStatus: 'reviewed',
           evidenceSummary: feedback || linkedPassport.evidenceSummary,
           updatedAt: serverTimestamp(),

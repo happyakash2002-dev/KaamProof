@@ -1,15 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  addDoc,
   collection,
   doc,
   getDocs,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  addDoc,
 } from 'firebase/firestore';
 import {
   LayoutDashboard,
@@ -22,17 +21,30 @@ import {
   Download,
   Database,
   RotateCcw,
+  BarChart3,
+  MapPin,
+  BookOpen,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { db, handleFirestoreError, makeSafeId, OperationType } from '../lib/firebase';
 import {
+  ApplicationDoc,
+  AssessmentAttemptDoc,
   AssessmentQuestionDoc,
   AuditLogDoc,
+  CandidateDoc,
   ComplaintDoc,
   EmployerDoc,
+  EmploymentRecordDoc,
+  InterviewDoc,
   JobDoc,
+  OfferDoc,
+  PartnershipInquiryDoc,
   PaymentDoc,
+  PerformanceFeedbackDoc,
+  SkillPassportDoc,
   STATUS_LABELS,
+  TrainingEnrolmentDoc,
   TrainingPartnerDoc,
   UserDoc,
   formatINR,
@@ -43,9 +55,15 @@ import { resetSampleData, seedSampleData } from '../lib/seedData';
 import { sanitizeCsvCell } from '../lib/validation';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { NavItem } from '../components/AppShell';
+import { InstitutionalImpactPanel } from '../components/InstitutionalImpactPanel';
+import { UttarakhandPilotPanel } from '../components/UttarakhandPilotPanel';
+import { DocumentationCentrePanel } from '../components/DocumentationCentrePanel';
 
 export const ADMIN_NAV: NavItem[] = [
   { id: 'analytics', label: 'Analytics & Setup', shortLabel: 'Home', icon: LayoutDashboard },
+  { id: 'impact', label: 'Impact Dashboard', shortLabel: 'Impact', icon: BarChart3 },
+  { id: 'pilot', label: 'Uttarakhand Pilot', shortLabel: 'Pilot', icon: MapPin },
+  { id: 'docs', label: 'Doc Centre', shortLabel: 'Docs', icon: BookOpen },
   { id: 'verifications', label: 'Verifications', shortLabel: 'Verify', icon: ShieldCheck },
   { id: 'users', label: 'Users & Jobs', shortLabel: 'Users', icon: Users },
   { id: 'assessments', label: 'Assessment Engine', shortLabel: 'Engine', icon: ClipboardCheck },
@@ -75,6 +93,16 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
   const [complaints, setComplaints] = useState<ComplaintDoc[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDoc[]>([]);
   const [questions, setQuestions] = useState<AssessmentQuestionDoc[]>([]);
+  const [candidates, setCandidates] = useState<CandidateDoc[]>([]);
+  const [attempts, setAttempts] = useState<AssessmentAttemptDoc[]>([]);
+  const [passports, setPassports] = useState<SkillPassportDoc[]>([]);
+  const [enrolments, setEnrolments] = useState<TrainingEnrolmentDoc[]>([]);
+  const [applications, setApplications] = useState<ApplicationDoc[]>([]);
+  const [interviews, setInterviews] = useState<InterviewDoc[]>([]);
+  const [offers, setOffers] = useState<OfferDoc[]>([]);
+  const [employments, setEmployments] = useState<EmploymentRecordDoc[]>([]);
+  const [feedbacks, setFeedbacks] = useState<PerformanceFeedbackDoc[]>([]);
+  const [inquiries, setInquiries] = useState<PartnershipInquiryDoc[]>([]);
 
   const [aiDrafts, setAiDrafts] = useState<Array<{ type: 'mcq' | 'situational' | 'written'; prompt: string; options?: string[]; correctIndex?: number; rubric: string; maxMarks: number }>>([]);
   const [draftCategory, setDraftCategory] = useState('Sales Negotiation');
@@ -85,15 +113,28 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [uSnap, eSnap, pSnap, jSnap, paySnap, cSnap, aSnap, qSnap] = await Promise.all([
-        getDocs(query(collection(db, 'users'), limit(50))),
-        getDocs(query(collection(db, 'employers'), limit(40))),
-        getDocs(query(collection(db, 'training_partners'), limit(30))),
-        getDocs(query(collection(db, 'jobs'), limit(40))),
-        getDocs(query(collection(db, 'payments'), limit(40))),
-        getDocs(query(collection(db, 'complaints'), limit(40))),
-        getDocs(query(collection(db, 'audit_logs'), orderBy('createdAt', 'desc'), limit(40))),
-        getDocs(query(collection(db, 'assessment_questions'), limit(50))),
+      const [
+        uSnap, eSnap, pSnap, jSnap, paySnap, cSnap, aSnap, qSnap,
+        candSnap, attSnap, passSnap, enrSnap, appSnap, intSnap, offSnap, empRecSnap, fbSnap, inqSnap,
+      ] = await Promise.all([
+        getDocs(query(collection(db, 'users'), limit(100))),
+        getDocs(query(collection(db, 'employers'), limit(60))),
+        getDocs(query(collection(db, 'training_partners'), limit(40))),
+        getDocs(query(collection(db, 'jobs'), limit(60))),
+        getDocs(query(collection(db, 'payments'), limit(60))),
+        getDocs(query(collection(db, 'complaints'), limit(60))),
+        getDocs(query(collection(db, 'audit_logs'), limit(80))),
+        getDocs(query(collection(db, 'assessment_questions'), limit(60))),
+        getDocs(query(collection(db, 'candidates'), limit(100))),
+        getDocs(query(collection(db, 'assessment_attempts'), limit(100))),
+        getDocs(query(collection(db, 'skill_passports'), limit(100))),
+        getDocs(query(collection(db, 'training_enrolments'), limit(100))),
+        getDocs(query(collection(db, 'applications'), limit(100))),
+        getDocs(query(collection(db, 'interviews'), limit(100))),
+        getDocs(query(collection(db, 'offers'), limit(100))),
+        getDocs(query(collection(db, 'employment_records'), limit(100))),
+        getDocs(query(collection(db, 'performance_feedback'), limit(100))),
+        getDocs(query(collection(db, 'partnership_inquiries'), limit(60))),
       ]);
       setUsers(uSnap.docs.map((d) => d.data() as UserDoc));
       setEmployers(eSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<EmployerDoc, 'id'>) })));
@@ -101,8 +142,24 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
       setJobs(jSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JobDoc, 'id'>) })));
       setPayments(paySnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PaymentDoc, 'id'>) })));
       setComplaints(cSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ComplaintDoc, 'id'>) })));
-      setAuditLogs(aSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLogDoc, 'id'>) })));
+      const logs = aSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLogDoc, 'id'>) }));
+      logs.sort((a, b) => {
+        const at = a.createdAt && typeof a.createdAt === 'object' && 'seconds' in a.createdAt ? Number((a.createdAt as { seconds: number }).seconds) : 0;
+        const bt = b.createdAt && typeof b.createdAt === 'object' && 'seconds' in b.createdAt ? Number((b.createdAt as { seconds: number }).seconds) : 0;
+        return bt - at;
+      });
+      setAuditLogs(logs);
       setQuestions(qSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AssessmentQuestionDoc, 'id'>) })));
+      setCandidates(candSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CandidateDoc, 'id'>) })));
+      setAttempts(attSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AssessmentAttemptDoc, 'id'>) })));
+      setPassports(passSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SkillPassportDoc, 'id'>) })));
+      setEnrolments(enrSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TrainingEnrolmentDoc, 'id'>) })));
+      setApplications(appSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ApplicationDoc, 'id'>) })));
+      setInterviews(intSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<InterviewDoc, 'id'>) })));
+      setOffers(offSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<OfferDoc, 'id'>) })));
+      setEmployments(empRecSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<EmploymentRecordDoc, 'id'>) })));
+      setFeedbacks(fbSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PerformanceFeedbackDoc, 'id'>) })));
+      setInquiries(inqSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PartnershipInquiryDoc, 'id'>) })));
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, 'super_admin_portal');
     } finally {
@@ -339,6 +396,38 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
         </>
       )}
 
+      {activeTab === 'impact' && (
+        <InstitutionalImpactPanel
+          candidates={candidates}
+          attempts={attempts}
+          passports={passports}
+          enrolments={enrolments}
+          partners={partners}
+          employers={employers}
+          jobs={jobs}
+          applications={applications}
+          interviews={interviews}
+          offers={offers}
+          employments={employments}
+          feedbacks={feedbacks}
+        />
+      )}
+
+      {activeTab === 'pilot' && (
+        <UttarakhandPilotPanel
+          candidates={candidates}
+          employers={employers}
+          partners={partners}
+          interviews={interviews}
+          employments={employments}
+          onToast={onToast}
+        />
+      )}
+
+      {activeTab === 'docs' && (
+        <DocumentationCentrePanel adminEmail={adminEmail} onToast={onToast} />
+      )}
+
       {activeTab === 'verifications' && (
         <div className="space-y-6">
           <div className="bg-white border border-slate-200 rounded-xl p-6">
@@ -525,6 +614,25 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({
                         Issue Refund
                       </button>
                     )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="text-base font-bold text-[#142B4A] mb-3">Institutional partnership inquiries ({inquiries.length})</h2>
+            {inquiries.length === 0 ? (
+              <p className="text-sm text-slate-500">No partnership inquiries submitted yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {inquiries.map((inq) => (
+                  <div key={inq.id} className="py-3 text-sm space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold text-[#142B4A]">{inq.organisation} · <span className="font-normal text-slate-600">{inq.contactName}</span></p>
+                      <span className="text-xs font-mono text-[#0D9488]">{inq.category} · {inq.status}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">{inq.email}{inq.phone ? ` · ${inq.phone}` : ''} · {inq.state || 'India'}</p>
+                    <p className="text-xs text-slate-700">{inq.message}</p>
                   </div>
                 ))}
               </div>

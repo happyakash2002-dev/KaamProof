@@ -27,7 +27,11 @@ import {
   Clock,
   ExternalLink,
   AlertCircle,
+  QrCode,
+  Copy,
+  Ban,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { db, handleFirestoreError, makeSafeId, OperationType } from '../lib/firebase';
 import {
   ApplicationDoc,
@@ -50,7 +54,9 @@ import {
   formatDateShort,
   formatINR,
   formatIST,
+  getVerificationLevelInfo,
 } from '../types/kaamproof';
+import { computePassportHash, generateShareToken, makeCandidatePublicLabel } from '../lib/crypto';
 import { computeCandidateJobMatch } from '../lib/matching';
 import { generateInterviewQuestionsAI, draftAssessmentFeedbackAI } from '../lib/api';
 import { validateResumeFile } from '../lib/validation';
@@ -440,6 +446,17 @@ export const CandidatePortal: React.FC<CandidatePortalProps> = ({
       const expiry = new Date(today);
       expiry.setFullYear(today.getFullYear() + 1);
 
+      const assessmentDateStr = today.toISOString().split('T')[0];
+      const recordHash = await computePassportHash({
+        passportId: passId,
+        candidateId: userId,
+        assessmentId: runningAssessment.id,
+        percentage,
+        verificationMethod: 'auto_scored',
+        verificationLevel: 2,
+        assessmentDate: assessmentDateStr,
+      });
+
       await setDoc(doc(db, 'skill_passports', passId), {
         candidateId: userId,
         candidateName: effectiveCandidate.fullName,
@@ -449,10 +466,14 @@ export const CandidatePortal: React.FC<CandidatePortalProps> = ({
         score: autoScore,
         maxMarks: safeTotal,
         percentage,
-        assessmentDate: today.toISOString().split('T')[0],
+        assessmentDate: assessmentDateStr,
         expiryDate: expiry.toISOString().split('T')[0],
         verificationMethod: 'auto_scored',
+        verificationLevel: 2,
         evaluatorStatus: hasManualTasks ? 'pending' : 'not_required',
+        issuer: 'KaamProof Independent Assessment Platform',
+        recordLabel: 'KaamProof Assessment Record',
+        recordHash,
         evidenceSummary: `Completed ${runnerQuestions.length} practical items. Score reflects ${hasManualTasks ? 'automatic grading plus provisional response credit awaiting human evaluator review' : 'automated objective scoring'}.`,
         categoryScores,
         visibility: effectiveCandidate.visibility || 'employers_only',
@@ -479,6 +500,84 @@ export const CandidatePortal: React.FC<CandidatePortalProps> = ({
       onToast('error', err instanceof Error ? err.message : 'Failed to submit assessment.');
     } finally {
       setSubmittingTest(false);
+    }
+  };
+
+  const handleEnableShareLink = async (p: SkillPassportDoc) => {
+    try {
+      const token = p.shareToken && !p.shareRevoked ? p.shareToken : generateShareToken();
+      const level = p.verificationLevel ?? (p.verificationMethod === 'human_reviewed' ? 4 : 2);
+      const safeLevel = Math.min(2, level); // Candidate-side creation rule safety cap when un-reviewed
+      const hash = p.recordHash || await computePassportHash({
+        passportId: p.id,
+        candidateId: p.candidateId,
+        assessmentId: p.assessmentId,
+        percentage: p.percentage,
+        verificationMethod: p.verificationMethod,
+        verificationLevel: level,
+        assessmentDate: p.assessmentDate,
+      });
+
+      await setDoc(doc(db, 'public_verifications', token), {
+        passportId: p.id,
+        candidateId: userId,
+        candidateDisplayLabel: makeCandidatePublicLabel(p.candidateName || effectiveCandidate.fullName),
+        assessmentName: p.assessmentName,
+        skillCategory: p.skillCategory,
+        percentage: p.percentage,
+        verificationMethod: p.verificationMethod,
+        verificationLevel: level > 2 ? safeLevel : level,
+        evaluatorStatus: p.evaluatorStatus,
+        assessmentDate: p.assessmentDate || new Date().toISOString().split('T')[0],
+        expiryDate: p.expiryDate || '',
+        issuer: p.issuer || 'KaamProof Independent Assessment Platform',
+        recordLabel: p.recordLabel || 'KaamProof Assessment Record',
+        recordHash: hash,
+        revoked: false,
+        updatedAt: serverTimestamp(),
+      });
+
+      await updateDoc(doc(db, 'skill_passports', p.id), {
+        shareToken: token,
+        shareRevoked: false,
+        recordHash: hash,
+        updatedAt: serverTimestamp(),
+      });
+
+      onToast('success', 'Shareable verification link & QR code enabled (no PII exposed).');
+      await loadData();
+    } catch (err) {
+      onToast('error', err instanceof Error ? err.message : 'Unable to create shareable verification link.');
+    }
+  };
+
+  const handleRevokeShareLink = async (p: SkillPassportDoc) => {
+    if (!p.shareToken) return;
+    try {
+      const revokedAt = new Date().toISOString().split('T')[0];
+      await updateDoc(doc(db, 'public_verifications', p.shareToken), {
+        revoked: true,
+        revokedAt,
+        updatedAt: serverTimestamp(),
+      });
+      await updateDoc(doc(db, 'skill_passports', p.id), {
+        shareRevoked: true,
+        revokedAt,
+        updatedAt: serverTimestamp(),
+      });
+      onToast('info', 'Public verification link revoked immediately.');
+      await loadData();
+    } catch (err) {
+      onToast('error', err instanceof Error ? err.message : 'Unable to revoke link.');
+    }
+  };
+
+  const handleCopyVerifyUrl = (token: string) => {
+    const url = `${window.location.origin}/?verify=${encodeURIComponent(token)}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(() => onToast('success', 'Verification link copied!')).catch(() => onToast('info', url));
+    } else {
+      onToast('info', url);
     }
   };
 
@@ -1117,39 +1216,115 @@ export const CandidatePortal: React.FC<CandidatePortalProps> = ({
           {passports.length === 0 ? (
             <EmptyNote text="Complete an assessment to generate your first KaamProof Skill Passport." actionLabel="Open Assessment Centre" onAction={() => onSelectTab('assessments')} />
           ) : (
-            passports.map((p) => (
-              <div key={p.id} className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 space-y-6">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-                  <div>
-                    <p className="text-xs font-semibold text-[#0D9488]">{p.skillCategory}</p>
-                    <h2 className="mt-1 text-xl font-extrabold text-[#142B4A]">{p.assessmentName}</h2>
-                    <p className="mt-1 text-xs text-slate-500 font-mono">
-                      Holder: {p.candidateName || effectiveCandidate.fullName} · Assessed {p.assessmentDate || 'Today'} · Reassess by {p.expiryDate || '12 months'}
-                    </p>
+            passports.map((p) => {
+              const lvl = getVerificationLevelInfo(p.verificationLevel ?? (p.verificationMethod === 'human_reviewed' ? 4 : 2));
+              const verifyUrl = p.shareToken ? `${window.location.origin}/?verify=${encodeURIComponent(p.shareToken)}` : '';
+              return (
+                <div key={p.id} className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 space-y-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="text-xs font-semibold text-[#0D9488]">
+                          {p.recordLabel || (p.verificationMethod === 'human_reviewed' ? 'KaamProof Verified Skill Evidence' : 'KaamProof Assessment Record')}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${lvl.colorClass}`}>
+                          {lvl.shortLabel}
+                        </span>
+                      </div>
+                      <h2 className="mt-1 text-xl font-extrabold text-[#142B4A]">{p.assessmentName}</h2>
+                      <p className="mt-1 text-xs text-slate-500 font-mono">
+                        Holder: {p.candidateName || effectiveCandidate.fullName} · Assessed {p.assessmentDate || 'Today'} · Reassess by {p.expiryDate || '12 months'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Issuer: {p.issuer || 'KaamProof Independent Assessment Platform'}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-3xl font-extrabold text-[#142B4A] font-mono tabular-nums">{p.percentage}%</p>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {STATUS_LABELS[p.verificationMethod]} · Evaluator: {STATUS_LABELS[p.evaluatorStatus]}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-3xl font-extrabold text-[#142B4A] font-mono tabular-nums">{p.percentage}%</p>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      {STATUS_LABELS[p.verificationMethod]} · Evaluator: {STATUS_LABELS[p.evaluatorStatus]}
-                    </p>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                  <div className="lg:col-span-7">
-                    <h3 className="text-sm font-bold text-[#142B4A] mb-3">Category breakdown</h3>
-                    <SkillScoreChart scores={p.categoryScores || {}} />
-                  </div>
-                  <div className="lg:col-span-5 space-y-3">
-                    <h3 className="text-sm font-bold text-[#142B4A]">Evidence & verification note</h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">{p.evidenceSummary}</p>
-                    <p className="text-xs text-slate-500">
-                      Method: <strong>{STATUS_LABELS[p.verificationMethod]}</strong>. This credential reflects task-level readiness and is not a government-issued licence.
-                    </p>
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div className="lg:col-span-7">
+                      <h3 className="text-sm font-bold text-[#142B4A] mb-3">Category breakdown</h3>
+                      <SkillScoreChart scores={p.categoryScores || {}} />
+                    </div>
+                    <div className="lg:col-span-5 space-y-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#142B4A]">Evidence & verification note</h3>
+                        <p className="mt-1 text-sm text-slate-600 leading-relaxed">{p.evidenceSummary}</p>
+                        <p className="mt-2 text-xs text-slate-500">
+                          {lvl.label}. Internal KaamProof levels are <strong>not</strong> NSDC certificates, NCVET qualifications, or national framework levels.
+                        </p>
+                      </div>
+
+                      {/* QR Code & Revocable Share Control */}
+                      <div className="rounded-xl border border-slate-200 bg-[#F7F9FC] p-4 space-y-3 no-print">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#142B4A] inline-flex items-center gap-1.5">
+                            <QrCode className="w-4 h-4 text-[#0D9488]" /> Privacy-Controlled Verification Link
+                          </span>
+                          {p.shareToken && !p.shareRevoked && (
+                            <span className="text-[10px] font-semibold text-[#0D9488]">Active</span>
+                          )}
+                          {p.shareRevoked && (
+                            <span className="text-[10px] font-semibold text-red-700">Revoked</span>
+                          )}
+                        </div>
+
+                        {p.shareToken && !p.shareRevoked ? (
+                          <div className="flex flex-col sm:flex-row items-center gap-4">
+                            <div className="p-2 bg-white border border-slate-200 rounded-lg shrink-0">
+                              <QRCodeSVG value={verifyUrl} size={96} level="M" />
+                            </div>
+                            <div className="space-y-2 min-w-0 flex-1 w-full">
+                              <p className="text-[11px] font-mono text-slate-600 break-all bg-white border border-slate-200 rounded p-2">
+                                {p.shareToken}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => handleCopyVerifyUrl(p.shareToken!)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  <Copy className="w-3 h-3" /> Copy Link
+                                </button>
+                                <button
+                                  onClick={() => handleRevokeShareLink(p)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-200 bg-white text-red-700 text-xs font-semibold cursor-pointer"
+                                >
+                                  <Ban className="w-3 h-3" /> Revoke
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            <p className="text-xs text-slate-600">
+                              Generate a shareable link and QR code that proves this record exists without exposing your phone, email, or resume.
+                            </p>
+                            <button
+                              onClick={() => handleEnableShareLink(p)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0D9488] text-white text-xs font-semibold hover:bg-teal-700 cursor-pointer"
+                            >
+                              <QrCode className="w-3.5 h-3.5" /> {p.shareRevoked ? 'Re-enable New Share Link' : 'Generate Share Link & QR'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {p.recordHash && (
+                        <p className="text-[10px] font-mono text-slate-400 break-all">
+                          SHA-256: {p.recordHash}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
